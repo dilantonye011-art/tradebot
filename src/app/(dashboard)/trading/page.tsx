@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import type { UTCTimestamp } from 'lightweight-charts';
 import { Card } from '@/components/ui/Card';
 import { CandlestickChart } from '@/components/charts/CandlestickChart';
 import { OrderForm } from '@/components/forms/OrderForm';
@@ -14,7 +15,7 @@ const mockCandles = Array.from({ length: 60 }, (_, i) => {
   const open = base + Math.random() * 200;
   const close = base + Math.random() * 200 - 100;
   return {
-    time: Math.floor(Date.now() / 1000) - (60 - i) * 3600,
+    time: (Math.floor(Date.now() / 1000) - (60 - i) * 3600) as UTCTimestamp,
     open,
     high: Math.max(open, close) + Math.random() * 100,
     low: Math.min(open, close) - Math.random() * 100,
