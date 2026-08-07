@@ -1,3 +1,5 @@
+'use client';
+
 import { Card } from '@/components/ui/Card';
 import { PriceChart } from '@/components/charts/PriceChart';
 import { Table, Column } from '@/components/ui/Table';
