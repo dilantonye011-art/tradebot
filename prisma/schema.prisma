@@ -1,0 +1,166 @@
+// Schéma Prisma — TradeBot
+// Modélise les utilisateurs, l'authentification, les transactions,
+// les ordres et les clés API d'échange.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  // URL poolée (pgbouncer) — utilisée par l'application à l'exécution
+  url       = env("DATABASE_URL")
+  // URL directe (sans pooling) — utilisée uniquement par Prisma Migrate
+  directUrl = env("DIRECT_URL")
+}
+
+// ---------- Authentification (compatible NextAuth) ----------
+
+model User {
+  id            String    @id @default(cuid())
+  name          String?
+  email         String    @unique
+  emailVerified DateTime?
+  image         String?
+  password      String? // hash bcrypt, null si connexion Google uniquement
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  // Paramètres de trading
+  maxRiskPerTrade Float   @default(2.0) // en pourcentage du solde
+  globalStopLoss  Float   @default(10.0)
+  emailNotifs     Boolean @default(true)
+  pushNotifs      Boolean @default(false)
+
+  accounts     Account[]
+  sessions     Session[]
+  transactions Transaction[]
+  orders       Order[]
+  apiKeys      ExchangeApiKey[]
+  balances     BalanceSnapshot[]
+
+  @@map("users")
+}
+
+model Account {
+  id                String  @id @default(cuid())
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String? @db.Text
+  access_token      String? @db.Text
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String? @db.Text
+  session_state     String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+  @@map("accounts")
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("sessions")
+}
+
+// ---------- Trading ----------
+
+enum OrderType {
+  MARKET
+  LIMIT
+  STOP_LOSS
+}
+
+enum OrderSide {
+  BUY
+  SELL
+}
+
+enum OrderStatus {
+  PENDING
+  FILLED
+  CANCELLED
+  FAILED
+}
+
+model Order {
+  id        String      @id @default(cuid())
+  userId    String
+  symbol    String // ex: BTCUSDT
+  type      OrderType
+  side      OrderSide
+  amount    Float
+  price     Float? // null pour un ordre market
+  stopPrice Float? // pour les stop-loss
+  status    OrderStatus @default(PENDING)
+  createdAt DateTime    @default(now())
+  updatedAt DateTime    @updatedAt
+
+  user        User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  transaction Transaction?
+
+  @@index([userId, symbol])
+  @@map("orders")
+}
+
+model Transaction {
+  id        String      @id @default(cuid())
+  userId    String
+  orderId   String?     @unique
+  asset     String
+  type      OrderSide
+  amount    Float
+  price     Float
+  total     Float
+  fee       Float       @default(0)
+  status    OrderStatus @default(FILLED)
+  createdAt DateTime    @default(now())
+
+  user  User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  order Order? @relation(fields: [orderId], references: [id])
+
+  @@index([userId, createdAt])
+  @@map("transactions")
+}
+
+// Historique du solde total, utilisé pour le graphique du dashboard
+model BalanceSnapshot {
+  id        String   @id @default(cuid())
+  userId    String
+  balance   Float
+  pnl       Float // variation journalière
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@map("balance_snapshots")
+}
+
+enum ExchangeProvider {
+  BINANCE
+  COINBASE
+}
+
+model ExchangeApiKey {
+  id            String           @id @default(cuid())
+  userId        String
+  provider      ExchangeProvider
+  apiKey        String // stocké chiffré côté application
+  apiSecret     String // stocké chiffré côté application
+  createdAt     DateTime         @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, provider])
+  @@map("exchange_api_keys")
+}
