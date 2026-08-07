@@ -13,11 +13,11 @@ import type { Transaction } from '@/types';
 const allTransactions: Transaction[] = Array.from({ length: 42 }, (_, i) => ({
   id: String(i + 1),
   asset: ['BTC/USDT', 'ETH/USDT', 'SOL/USDT'][i % 3],
-  type: i % 2 === 0 ? 'BUY' : 'SELL',
+  type: (i % 2 === 0 ? 'BUY' : 'SELL') as 'BUY' | 'SELL',
   amount: parseFloat((Math.random() * 2).toFixed(4)),
   price: 60000 + Math.random() * 5000,
   total: 0,
-  status: i % 5 === 0 ? 'PENDING' : 'FILLED',
+  status: (i % 5 === 0 ? 'PENDING' : 'FILLED') as 'PENDING' | 'FILLED',
   createdAt: `2026-07-${String((i % 28) + 1).padStart(2, '0')}`,
 })).map((t) => ({ ...t, total: t.amount * t.price }));
 
