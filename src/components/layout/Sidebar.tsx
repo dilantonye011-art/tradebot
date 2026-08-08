@@ -2,7 +2,8 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { LayoutDashboard, LineChart, History, Settings, TrendingUp } from 'lucide-react';
+import { useSession } from 'next-auth/react';
+import { LayoutDashboard, LineChart, History, Settings, TrendingUp, ShieldCheck } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 const NAV_ITEMS = [
@@ -12,9 +13,17 @@ const NAV_ITEMS = [
   { href: '/settings', label: 'Paramètres', icon: Settings },
 ];
 
-// Navigation latérale minimaliste, mise en surbrillance dorée sur la page active
+// Navigation latérale minimaliste, mise en surbrillance dorée sur la page active.
+// Le lien "Admin" n'apparaît que pour les utilisateurs ayant le rôle ADMIN
+// (la route est de toute façon protégée côté middleware, ceci n'est qu'un confort visuel).
 export function Sidebar() {
   const pathname = usePathname();
+  const { data: session } = useSession();
+  const isAdmin = (session?.user as { role?: string } | undefined)?.role === 'ADMIN';
+
+  const navItems = isAdmin
+    ? [...NAV_ITEMS, { href: '/admin', label: 'Administration', icon: ShieldCheck }]
+    : NAV_ITEMS;
 
   return (
     <aside className="hidden md:flex w-64 flex-col border-r border-border bg-surface/40 backdrop-blur-glass p-4">
@@ -24,7 +33,7 @@ export function Sidebar() {
       </div>
 
       <nav className="flex flex-col gap-1">
-        {NAV_ITEMS.map(({ href, label, icon: Icon }) => {
+        {navItems.map(({ href, label, icon: Icon }) => {
           const active = pathname?.startsWith(href);
           return (
             <Link

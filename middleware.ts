@@ -3,8 +3,15 @@ import { NextResponse } from 'next/server';
 
 // Middleware de protection des routes : toute route sous /dashboard,
 // /trading, /history, /settings nécessite une session valide.
+// /admin nécessite en plus le rôle ADMIN.
 export default withAuth(
-  function middleware() {
+  function middleware(req) {
+    const isAdminRoute = req.nextUrl.pathname.startsWith('/admin');
+    const role = (req.nextauth.token as { role?: string } | null)?.role;
+
+    if (isAdminRoute && role !== 'ADMIN') {
+      return NextResponse.redirect(new URL('/dashboard', req.url));
+    }
     return NextResponse.next();
   },
   {
@@ -15,5 +22,5 @@ export default withAuth(
 );
 
 export const config = {
-  matcher: ['/dashboard/:path*', '/trading/:path*', '/history/:path*', '/settings/:path*'],
+  matcher: ['/dashboard/:path*', '/trading/:path*', '/history/:path*', '/settings/:path*', '/admin/:path*'],
 };

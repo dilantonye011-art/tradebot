@@ -16,6 +16,11 @@ datasource db {
 
 // ---------- Authentification (compatible NextAuth) ----------
 
+enum UserRole {
+  ADMIN
+  CLIENT
+}
+
 model User {
   id            String    @id @default(cuid())
   name          String?
@@ -26,18 +31,23 @@ model User {
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
 
+  role    UserRole @default(CLIENT)
+  balance Float    @default(0) // solde actuel du compte, ajusté manuellement par un admin
+
   // Paramètres de trading
   maxRiskPerTrade Float   @default(2.0) // en pourcentage du solde
   globalStopLoss  Float   @default(10.0)
   emailNotifs     Boolean @default(true)
   pushNotifs      Boolean @default(false)
 
-  accounts     Account[]
-  sessions     Session[]
-  transactions Transaction[]
-  orders       Order[]
-  apiKeys      ExchangeApiKey[]
-  balances     BalanceSnapshot[]
+  accounts        Account[]
+  sessions        Session[]
+  transactions    Transaction[]
+  orders          Order[]
+  apiKeys         ExchangeApiKey[]
+  balances        BalanceSnapshot[]
+  fundAdjustments FundAdjustment[] @relation("ClientAdjustments")
+  adjustmentsMade FundAdjustment[] @relation("AdminAdjustments")
 
   @@map("users")
 }
@@ -163,4 +173,27 @@ model ExchangeApiKey {
 
   @@unique([userId, provider])
   @@map("exchange_api_keys")
+}
+
+// Historique des ajustements manuels de solde effectués par un admin
+// (ex: dépôt validé par virement, retrait validé) — sert de piste d'audit.
+enum AdjustmentType {
+  CREDIT // augmentation du solde (dépôt validé)
+  DEBIT // diminution du solde (retrait validé)
+}
+
+model FundAdjustment {
+  id        String         @id @default(cuid())
+  clientId  String
+  adminId   String
+  type      AdjustmentType
+  amount    Float // toujours positif, le sens est donné par "type"
+  reason    String // ex: "Virement validé le 07/08/2026"
+  createdAt DateTime       @default(now())
+
+  client User @relation("ClientAdjustments", fields: [clientId], references: [id], onDelete: Cascade)
+  admin  User @relation("AdminAdjustments", fields: [adminId], references: [id])
+
+  @@index([clientId, createdAt])
+  @@map("fund_adjustments")
 }
