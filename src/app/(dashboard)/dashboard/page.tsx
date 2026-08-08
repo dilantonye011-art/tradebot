@@ -1,11 +1,20 @@
 'use client';
 
+import { useEffect, useState } from 'react';
 import { Card } from '@/components/ui/Card';
 import { PriceChart } from '@/components/charts/PriceChart';
 import { Table, Column } from '@/components/ui/Table';
 import { formatCurrency, formatPercent } from '@/lib/utils';
-import { TrendingUp, TrendingDown, Wallet, Activity } from 'lucide-react';
+import { TrendingUp, TrendingDown, Wallet, Activity, ArrowUpCircle, ArrowDownCircle } from 'lucide-react';
 import type { Transaction, Signal } from '@/types';
+
+interface FundAdjustmentRow {
+  id: string;
+  type: 'CREDIT' | 'DEBIT';
+  amount: number;
+  reason: string;
+  createdAt: string;
+}
 
 // Données de démonstration — à remplacer par des appels à
 // /api/transactions, /api/signals et une requête Prisma pour le solde.
@@ -61,9 +70,32 @@ const signalColors: Record<string, string> = {
 const signalLabels: Record<string, string> = { BUY: 'ACHAT', SELL: 'VENTE', HOLD: 'ATTENTE' };
 
 export default function DashboardPage() {
-  const totalBalance = 12480.5;
+  const [balance, setBalance] = useState<number | null>(null);
+  const [adjustments, setAdjustments] = useState<FundAdjustmentRow[]>([]);
+  const [isLoadingBalance, setIsLoadingBalance] = useState(true);
   const dailyPnl = 2.34;
   const activePositions = 4;
+
+  useEffect(() => {
+    const loadAccountData = async () => {
+      try {
+        const [profileRes, adjustmentsRes] = await Promise.all([
+          fetch('/api/user/profile'),
+          fetch('/api/user/fund-adjustments'),
+        ]);
+        if (profileRes.ok) {
+          const profile = await profileRes.json();
+          setBalance(profile.balance ?? 0);
+        }
+        if (adjustmentsRes.ok) {
+          setAdjustments(await adjustmentsRes.json());
+        }
+      } finally {
+        setIsLoadingBalance(false);
+      }
+    };
+    loadAccountData();
+  }, []);
 
   return (
     <div className="space-y-6">
@@ -73,7 +105,9 @@ export default function DashboardPage() {
           <div className="flex items-center justify-between">
             <div>
               <p className="text-sm text-muted">Solde total</p>
-              <p className="text-2xl font-bold text-white mt-1">{formatCurrency(totalBalance)}</p>
+              <p className="text-2xl font-bold text-white mt-1">
+                {isLoadingBalance ? '...' : formatCurrency(balance ?? 0)}
+              </p>
             </div>
             <Wallet className="h-8 w-8 text-gold" />
           </div>
@@ -144,6 +178,43 @@ export default function DashboardPage() {
           </div>
         </Card>
       </div>
+
+      {/* Activité récente sur le compte : dépôts et retraits validés par un admin */}
+      <Card title="Activité récente sur le compte">
+        {adjustments.length === 0 ? (
+          <p className="text-sm text-muted text-center py-6">Aucun mouvement pour le moment.</p>
+        ) : (
+          <div className="space-y-3">
+            {adjustments.map((a) => (
+              <div key={a.id} className="flex items-center justify-between rounded-lg bg-surface-light/50 p-3">
+                <div className="flex items-center gap-3">
+                  {a.type === 'CREDIT' ? (
+                    <ArrowUpCircle className="h-5 w-5 text-success" />
+                  ) : (
+                    <ArrowDownCircle className="h-5 w-5 text-danger" />
+                  )}
+                  <div>
+                    <p className="text-sm text-white">{a.reason}</p>
+                    <p className="text-xs text-muted">
+                      {new Date(a.createdAt).toLocaleDateString('fr-FR', {
+                        day: '2-digit',
+                        month: '2-digit',
+                        year: 'numeric',
+                        hour: '2-digit',
+                        minute: '2-digit',
+                      })}
+                    </p>
+                  </div>
+                </div>
+                <span className={`text-sm font-semibold ${a.type === 'CREDIT' ? 'text-success' : 'text-danger'}`}>
+                  {a.type === 'CREDIT' ? '+' : '-'}
+                  {formatCurrency(a.amount)}
+                </span>
+              </div>
+            ))}
+          </div>
+        )}
+      </Card>
 
       {/* Dernières transactions */}
       <Card title="Dernières transactions">

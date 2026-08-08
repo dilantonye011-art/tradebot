@@ -26,6 +26,7 @@ export async function GET() {
       name: true,
       email: true,
       image: true,
+      balance: true,
       maxRiskPerTrade: true,
       globalStopLoss: true,
       emailNotifs: true,
