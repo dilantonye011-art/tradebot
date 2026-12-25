@@ -197,3 +197,29 @@ model FundAdjustment {
   @@index([clientId, createdAt])
   @@map("fund_adjustments")
 }
+enum Role {
+  USER
+  ADMIN
+}
+
+model User {
+  id            String    @id @default(cuid())
+  name          String?
+  email         String    @unique
+  emailVerified DateTime?
+  image         String?
+  password      String?                          // si credentials
+  role          Role      @default(USER)
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  accounts        Account[]
+  sessions        Session[]
+  conversations   Conversation[]
+  sentMessages    Message[]      @relation("SentMessages")
+  notifications   Notification[]
+
+  @@map("users")
+}
+
+
