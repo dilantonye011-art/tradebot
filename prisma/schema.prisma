@@ -8,9 +8,7 @@ generator client {
 
 datasource db {
   provider  = "postgresql"
-  // URL poolée (pgbouncer) — utilisée par l'application à l'exécution
   url       = env("DATABASE_URL")
-  // URL directe (sans pooling) — utilisée uniquement par Prisma Migrate
   directUrl = env("DIRECT_URL")
 }
 
@@ -27,15 +25,14 @@ model User {
   email         String    @unique
   emailVerified DateTime?
   image         String?
-  password      String? // hash bcrypt, null si connexion Google uniquement
+  password      String?
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
 
   role    UserRole @default(CLIENT)
-  balance Float    @default(0) // solde actuel du compte, ajusté manuellement par un admin
+  balance Float    @default(0)
 
-  // Paramètres de trading
-  maxRiskPerTrade Float   @default(2.0) // en pourcentage du solde
+  maxRiskPerTrade Float   @default(2.0)
   globalStopLoss  Float   @default(10.0)
   emailNotifs     Boolean @default(true)
   pushNotifs      Boolean @default(false)
@@ -105,12 +102,12 @@ enum OrderStatus {
 model Order {
   id        String      @id @default(cuid())
   userId    String
-  symbol    String // ex: BTCUSDT
+  symbol    String
   type      OrderType
   side      OrderSide
   amount    Float
-  price     Float? // null pour un ordre market
-  stopPrice Float? // pour les stop-loss
+  price     Float?
+  stopPrice Float?
   status    OrderStatus @default(PENDING)
   createdAt DateTime    @default(now())
   updatedAt DateTime    @updatedAt
@@ -142,12 +139,11 @@ model Transaction {
   @@map("transactions")
 }
 
-// Historique du solde total, utilisé pour le graphique du dashboard
 model BalanceSnapshot {
   id        String   @id @default(cuid())
   userId    String
   balance   Float
-  pnl       Float // variation journalière
+  pnl       Float
   createdAt DateTime @default(now())
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -165,8 +161,8 @@ model ExchangeApiKey {
   id            String           @id @default(cuid())
   userId        String
   provider      ExchangeProvider
-  apiKey        String // stocké chiffré côté application
-  apiSecret     String // stocké chiffré côté application
+  apiKey        String
+  apiSecret     String
   createdAt     DateTime         @default(now())
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -175,11 +171,9 @@ model ExchangeApiKey {
   @@map("exchange_api_keys")
 }
 
-// Historique des ajustements manuels de solde effectués par un admin
-// (ex: dépôt validé par virement, retrait validé) — sert de piste d'audit.
 enum AdjustmentType {
-  CREDIT // augmentation du solde (dépôt validé)
-  DEBIT // diminution du solde (retrait validé)
+  CREDIT
+  DEBIT
 }
 
 model FundAdjustment {
@@ -187,8 +181,8 @@ model FundAdjustment {
   clientId  String
   adminId   String
   type      AdjustmentType
-  amount    Float // toujours positif, le sens est donné par "type"
-  reason    String // ex: "Virement validé le 07/08/2026"
+  amount    Float
+  reason    String
   createdAt DateTime       @default(now())
 
   client User @relation("ClientAdjustments", fields: [clientId], references: [id], onDelete: Cascade)
@@ -197,29 +191,3 @@ model FundAdjustment {
   @@index([clientId, createdAt])
   @@map("fund_adjustments")
 }
-enum Role {
-  USER
-  ADMIN
-}
-
-model User {
-  id            String    @id @default(cuid())
-  name          String?
-  email         String    @unique
-  emailVerified DateTime?
-  image         String?
-  password      String?                          // si credentials
-  role          Role      @default(USER)
-  createdAt     DateTime  @default(now())
-  updatedAt     DateTime  @updatedAt
-
-  accounts        Account[]
-  sessions        Session[]
-  conversations   Conversation[]
-  sentMessages    Message[]      @relation("SentMessages")
-  notifications   Notification[]
-
-  @@map("users")
-}
-
-
