@@ -176,6 +176,19 @@ enum AdjustmentType {
   DEBIT
 }
 
+model Notification {
+  id        String   @id @default(cuid())
+  userId    String
+  title     String
+  body      String
+  read      Boolean  @default(false)
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  
+}
+
+
 model FundAdjustment {
   id        String         @id @default(cuid())
   clientId  String
@@ -188,6 +201,9 @@ model FundAdjustment {
   client User @relation("ClientAdjustments", fields: [clientId], references: [id], onDelete: Cascade)
   admin  User @relation("AdminAdjustments", fields: [adminId], references: [id])
 
+  notifications Notification[]
+
   @@index([clientId, createdAt])
+  @@index([userId, read])
   @@map("fund_adjustments")
 }

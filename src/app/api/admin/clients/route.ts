@@ -19,7 +19,7 @@ async function requireAdmin() {
 // - le revenu généré pour la plateforme (somme des frais de transaction)
 // - leur P&L de trading cumulé (somme des snapshots de solde)
 export async function GET() {
-  const session = await requireAdmin();
+  const session = requireAdmin ? await requireAdmin() : null;
   if (!session) {
     return NextResponse.json({ error: 'Accès réservé aux administrateurs' }, { status: 403 });
   }
