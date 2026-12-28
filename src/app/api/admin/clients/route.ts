@@ -8,7 +8,11 @@ import { prisma } from '@/lib/db';
 async function requireAdmin() {
   const session = await getServerSession(authOptions);
   const role = (session?.user as { role?: string } | undefined)?.role;
-  if (!session?.user || role !== 'ADMIN') {
+
+  // DEBUG : affiche dans les logs Vercel ce que la session contient réellement
+  console.log('[requireAdmin] session user:', session?.user, '| role:', role);
+
+  if (!session?.user || role?.toUpperCase() !== 'ADMIN') {
     return null;
   }
   return session;
@@ -19,9 +23,12 @@ async function requireAdmin() {
 // - le revenu généré pour la plateforme (somme des frais de transaction)
 // - leur P&L de trading cumulé (somme des snapshots de solde)
 export async function GET() {
-  const session = requireAdmin ? await requireAdmin() : null;
+  const session = await requireAdmin();
   if (!session) {
-    return NextResponse.json({ error: 'Accès réservé aux administrateurs' }, { status: 403 });
+    return NextResponse.json(
+      { error: 'Accès réservé aux administrateurs' },
+      { status: 403 }
+    );
   }
 
   const clients = await prisma.user.findMany({
