@@ -25,6 +25,8 @@ export default function NotificationsAdminPage() {
     }
   }
 
+  
+
   return (
     <div className="max-w-xl space-y-4">
       <h1 className="text-2xl font-bold">Envoyer une notification</h1>
