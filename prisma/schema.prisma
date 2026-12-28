@@ -37,14 +37,16 @@ model User {
   emailNotifs     Boolean @default(true)
   pushNotifs      Boolean @default(false)
 
-  accounts        Account[]
-  sessions        Session[]
-  transactions    Transaction[]
-  orders          Order[]
-  apiKeys         ExchangeApiKey[]
+  accounts     Account[]
+  sessions     Session[]
+  transactions Transaction[]
+  orders       Order[]
+  apiKeys      ExchangeApiKey[]
+
   balances        BalanceSnapshot[]
-  fundAdjustments FundAdjustment[] @relation("ClientAdjustments")
-  adjustmentsMade FundAdjustment[] @relation("AdminAdjustments")
+  fundAdjustments FundAdjustment[]  @relation("ClientAdjustments")
+  adjustmentsMade FundAdjustment[]  @relation("AdminAdjustments")
+  Notification    Notification[]
 
   @@map("users")
 }
@@ -112,7 +114,7 @@ model Order {
   createdAt DateTime    @default(now())
   updatedAt DateTime    @updatedAt
 
-  user        User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user        User         @relation(fields: [userId], references: [id], onDelete: Cascade)
   transaction Transaction?
 
   @@index([userId, symbol])
@@ -158,12 +160,12 @@ enum ExchangeProvider {
 }
 
 model ExchangeApiKey {
-  id            String           @id @default(cuid())
-  userId        String
-  provider      ExchangeProvider
-  apiKey        String
-  apiSecret     String
-  createdAt     DateTime         @default(now())
+  id        String           @id @default(cuid())
+  userId    String
+  provider  ExchangeProvider
+  apiKey    String
+  apiSecret String
+  createdAt DateTime         @default(now())
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
@@ -183,11 +185,12 @@ model Notification {
   body      String
   read      Boolean  @default(false)
   createdAt DateTime @default(now())
-  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
-  
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, read])
+  @@map("notifications")
 }
-
 
 model FundAdjustment {
   id        String         @id @default(cuid())
@@ -201,9 +204,6 @@ model FundAdjustment {
   client User @relation("ClientAdjustments", fields: [clientId], references: [id], onDelete: Cascade)
   admin  User @relation("AdminAdjustments", fields: [adminId], references: [id])
 
-  notifications Notification[]
-
   @@index([clientId, createdAt])
-  @@index([userId, read])
   @@map("fund_adjustments")
 }
