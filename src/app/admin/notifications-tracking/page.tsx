@@ -23,7 +23,7 @@ export default function TrackingPage() {
     const res = await fetch("/api/admin/notifications", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ clientId: userId, title: "↩️ Réponse de l'admin", body: replyText }),
+      body: JSON.stringify({ userId: userId, title: "↩️ Réponse de l'admin", body: replyText }),
     });
     if (res.ok) {
       setMsg("✅ Réponse envoyée !");
