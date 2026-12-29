@@ -1,57 +1,74 @@
-import { NextRequest, NextResponse } from 'next/server';
+import { NextResponse } from 'next/server';
 import { getServerSession } from 'next-auth';
-import { z } from 'zod';
 import { authOptions } from '@/lib/auth';
 import { prisma } from '@/lib/db';
 
-const adjustSchema = z.object({
-  type: z.enum(['CREDIT', 'DEBIT']),
-  amount: z.number().positive('Le montant doit être positif'),
-  reason: z.string().min(3, 'Merci de préciser une raison (ex: référence du virement)'),
-});
+// POST /api/admin/notifications
+// Formats acceptés :
+//   { title, body, target: "all" }        → tous les clients
+//   { title, body, userIds: [...] }       → clients spécifiques
+//   { title, body, clientId: "..." }      → un seul client (format /admin/messages)
+export async function POST(req: Request) {
+  try {
+    const session = await getServerSession(authOptions);
+    const role = (session?.user as { role?: string } | undefined)?.role;
 
-// POST /api/admin/clients/[id]/adjust-balance
-// Permet à un admin d'augmenter ou de réduire le solde d'un client suite
-// à un paiement validé manuellement (virement reçu, retrait effectué...).
-// Chaque ajustement est journalisé dans FundAdjustment pour garder une piste d'audit.
-export async function POST(req: NextRequest, { params }: { params: { id: string } }) {
-  const session = await getServerSession(authOptions);
-  const adminRole = (session?.user as { role?: string; id?: string } | undefined)?.role;
-  const adminId = (session?.user as { id?: string } | undefined)?.id;
+    if (!session?.user || role !== 'ADMIN') {
+      return NextResponse.json({ error: 'Accès réservé aux administrateurs' }, { status: 403 });
+    }
 
-  if (!session?.user || adminRole !== 'ADMIN' || !adminId) {
-    return NextResponse.json({ error: 'Accès réservé aux administrateurs' }, { status: 403 });
+    const data = await req.json();
+    const title: string = data?.title ?? '';
+    const body: string = data?.body ?? '';
+
+    if (!title.trim() || !body.trim()) {
+      return NextResponse.json({ error: 'Titre et message requis' }, { status: 400 });
+    }
+
+    // Déterminer les destinataires, peu importe le format envoyé par le frontend
+    let userIds: string[] = [];
+
+    if (data?.target === 'all') {
+      const users = await prisma.user.findMany({
+        where: { role: { not: 'ADMIN' } },
+        select: { id: true },
+      });
+      userIds = users.map((u) => u.id);
+    } else if (Array.isArray(data?.userIds)) {
+      userIds = data.userIds;
+    } else if (Array.isArray(data?.target?.userIds)) {
+      userIds = data.target.userIds;
+    } else if (typeof data?.clientId === 'string' && data.clientId) {
+      userIds = [data.clientId]; // ← format envoyé par /admin/messages
+    } else if (typeof data?.userId === 'string') {
+      userIds = [data.userId];
+    } else {
+      // Fallback : tous les clients
+      const users = await prisma.user.findMany({
+        where: { role: { not: 'ADMIN' } },
+        select: { id: true },
+      });
+      userIds = users.map((u) => u.id);
+    }
+
+    if (userIds.length === 0) {
+      return NextResponse.json({ error: 'Aucun destinataire trouvé' }, { status: 400 });
+    }
+
+    await prisma.notification.createMany({
+      data: userIds.map((userId) => ({
+        userId,
+        title: title.trim(),
+        body: body.trim(),
+      })),
+    });
+
+    return NextResponse.json({ sent: userIds.length });
+  } catch (err) {
+    console.error('❌ Erreur /api/admin/notifications :', err);
+    return NextResponse.json(
+      { error: 'Erreur serveur', details: String(err) },
+      { status: 500 }
+    );
   }
-
-  const body = await req.json();
-  const parsed = adjustSchema.safeParse(body);
-  if (!parsed.success) {
-    return NextResponse.json({ error: parsed.error.issues[0].message }, { status: 400 });
-  }
-
-  const { type, amount, reason } = parsed.data;
-  const clientId = params.id;
-
-  const client = await prisma.user.findUnique({ where: { id: clientId } });
-  if (!client) {
-    return NextResponse.json({ error: 'Client introuvable' }, { status: 404 });
-  }
-
-  const delta = type === 'CREDIT' ? amount : -amount;
-  if (type === 'DEBIT' && client.balance + delta < 0) {
-    return NextResponse.json({ error: 'Le solde du client ne peut pas devenir négatif' }, { status: 400 });
-  }
-
-  // Transaction atomique : on met à jour le solde ET on journalise l'ajustement ensemble
-  const [updatedClient] = await prisma.$transaction([
-    prisma.user.update({
-      where: { id: clientId },
-      data: { balance: { increment: delta } },
-    }),
-    prisma.fundAdjustment.create({
-      data: { clientId, adminId, type, amount, reason },
-    }),
-  ]);
-
-  return NextResponse.json({ id: updatedClient.id, balance: updatedClient.balance });
 }
