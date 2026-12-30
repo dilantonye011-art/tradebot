@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useSession } from 'next-auth/react';
-import { LayoutDashboard, LineChart, History, Settings, TrendingUp, ShieldCheck } from 'lucide-react';
+import { LayoutDashboard, LineChart, History, Settings, TrendingUp, ShieldCheck, UserPlus } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 const NAV_ITEMS = [
@@ -23,7 +23,9 @@ export function Sidebar() {
 
   const navItems = isAdmin
     ? [...NAV_ITEMS, { href: '/admin', label: 'Administration', icon: ShieldCheck }]
-    : NAV_ITEMS;
+    : (session?.user as { role?: string } | undefined)?.role === 'MANAGER'
+      ? [...NAV_ITEMS, { href: '/members', label: 'Ajouter un membre', icon: UserPlus }]
+      : NAV_ITEMS;
 
   return (
     <aside className="hidden md:flex w-64 flex-col border-r border-border bg-surface/40 backdrop-blur-glass p-4">

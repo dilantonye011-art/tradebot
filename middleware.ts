@@ -12,6 +12,9 @@ export default withAuth(
     if (isAdminRoute && role !== 'ADMIN') {
       return NextResponse.redirect(new URL('/dashboard', req.url));
     }
+    if (req.nextUrl.pathname.startsWith('/members') && role !== 'MANAGER' && role !== 'ADMIN') {
+      return NextResponse.redirect(new URL('/dashboard', req.url));
+    }
     return NextResponse.next();
   },
   {
@@ -22,5 +25,5 @@ export default withAuth(
 );
 
 export const config = {
-  matcher: ['/dashboard/:path*', '/trading/:path*', '/history/:path*', '/settings/:path*', '/admin/:path*'],
+  matcher: ['/dashboard/:path*', '/trading/:path*', '/history/:path*', '/settings/:path*', '/admin/:path*', '/members/:path*'],
 };
